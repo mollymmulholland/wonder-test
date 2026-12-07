@@ -5,6 +5,7 @@ const {scoreResponses}=require('../../lib/archetype-precision');
 const {inferArchetypes}=require('../../lib/archetype-system-v2');
 const {buildMirror}=require('../../lib/mirror-engine');
 const {validateAnswers}=require('../../lib/assessment-validation');
+const {SHORT_VERSION,SHORT_MIN,SHORT_MAX,nextShortItem}=require('../../lib/adaptive-assessment');
 const uuid=x=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x||'');
 const unpack=row=>{try{return {...row,entry:JSON.parse(row.body)}}catch{return {...row,entry:{kind:'journal',title:'Reflection',text:row.body}}}};
 module.exports=async(req,res)=>{
@@ -18,7 +19,11 @@ module.exports=async(req,res)=>{
   if(action==='catalog')return res.status(200).json({reports:catalog()});
   if(action==='demo_report') {const report=reportFor(b.name);return report?res.status(200).json({report,demo:true}):res.status(400).json({error:'Unknown archetype.'});}
   if(action==='demo_complete'){
-   validateAnswers(b.responses,true);const model=scoreResponses(b.responses),archetypes=inferArchetypes(model),mirror=buildMirror(model,archetypes,{response_count:Object.keys(b.responses).length});
+   const short=b.questionnaire_version===SHORT_VERSION;
+   if(short&&(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!=='prepare/standalone-wonder-web-dec07'))return res.status(403).json({error:'This assessment preview is not enabled here.'});
+   validateAnswers(b.responses,!short);
+   if(short){const count=Object.keys(b.responses).length;if(count<SHORT_MIN||count>SHORT_MAX||!nextShortItem(b.responses).complete)return res.status(409).json({error:'Finish the Five Elements to see the sample Mirror.'});}
+   const model=scoreResponses(b.responses),archetypes=inferArchetypes(model),mirror=buildMirror(model,archetypes,{response_count:Object.keys(b.responses).length});
    return res.status(200).json({demo:true,archetypes,mirror,report:personalizedReport(model,archetypes,mirror)});
   }
   const {token,user}=await authRequest(req);if(!user?.id)return res.status(401).json({error:'Please sign in to continue.'});

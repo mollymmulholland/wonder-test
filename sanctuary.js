@@ -27,7 +27,7 @@ window.WonderSanctuary = function (ctx) {
   async function atlas() {
     await journey.load();
     const own = journey.current(), responses = state.assessment?.responses || {};
-    const q = await api('/api/assessment/next', { responses });
+    const q = await api('/api/assessment/next', { responses, questionnaire_version:state.assessment?.questionnaireVersion });
     const current = q.complete ? 'Ether' : q.element;
     selectedChapter = selectedChapter || current;
     const focus = getChapter(selectedChapter), done = own.discovery?.entered || [];
